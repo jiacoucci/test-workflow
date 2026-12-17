@@ -1,0 +1,54 @@
+name: gate
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          mkdir -p dist
+          echo "hello from ${GITHUB_SHA}" > dist/hello.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hello
+          path: dist/
+
+  deploy-dev:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: Dev
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: hello
+      - run: echo "Deploying $(cat hello.txt) to Dev"
+
+  deploy-stg:
+    needs: deploy-dev
+    runs-on: ubuntu-latest
+    environment: Stg
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: hello
+      - run: echo "Deploying $(cat hello.txt) to Stg"
+
+  # Pauses here until a required reviewer approves, if the Prd environment has one.
+  deploy-prd:
+    needs: deploy-stg
+    runs-on: ubuntu-latest
+    environment: Prd
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: hello
+      - run: echo "Deploying $(cat hello.txt) to Prd"
